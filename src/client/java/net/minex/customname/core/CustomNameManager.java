@@ -2,8 +2,10 @@ package net.minex.customname.core;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.item.ItemStack;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.LoreComponent;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -86,36 +88,42 @@ public class CustomNameManager {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
-        return stack.contains(DataComponentTypes.CUSTOM_NAME);
+        return stack.hasCustomName();
     }
 
     public static String getName(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
+        if (stack == null || stack.isEmpty() || !stack.hasCustomName()) {
             return null;
         }
-        Text customName = stack.get(DataComponentTypes.CUSTOM_NAME);
-        return customName != null ? customName.getString() : null;
+        return stack.getName().getString();
     }
 
     public static void applyName(ItemStack stack, String name) {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        stack.set(DataComponentTypes.CUSTOM_NAME, createStyledText(name));
+        stack.setCustomName(createStyledText(name));
     }
 
     public static List<String> getLore(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return List.of();
         }
-        LoreComponent loreComponent = stack.get(DataComponentTypes.LORE);
-        if (loreComponent == null) {
+        NbtCompound display = stack.getSubNbt(ItemStack.DISPLAY_KEY);
+        if (display == null || !display.contains(ItemStack.LORE_KEY, NbtElement.LIST_TYPE)) {
             return List.of();
         }
-        List<Text> textLines = loreComponent.lines();
+        NbtList loreList = display.getList(ItemStack.LORE_KEY, NbtElement.STRING_TYPE);
         List<String> result = new ArrayList<>();
-        for (Text text : textLines) {
-            result.add(text.getString());
+        for (int i = 0; i < loreList.size(); i++) {
+            String json = loreList.getString(i);
+            try {
+                Text text = Text.Serializer.fromJson(json);
+                if (text != null) {
+                    result.add(text.getString());
+                }
+            } catch (Exception ignored) {
+            }
         }
         return result;
     }
@@ -124,7 +132,13 @@ public class CustomNameManager {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        stack.remove(DataComponentTypes.LORE);
+        NbtCompound display = stack.getSubNbt(ItemStack.DISPLAY_KEY);
+        if (display != null && display.contains(ItemStack.LORE_KEY)) {
+            display.remove(ItemStack.LORE_KEY);
+            if (display.isEmpty()) {
+                stack.removeSubNbt(ItemStack.DISPLAY_KEY);
+            }
+        }
     }
 
     public static void applyName(String name) {
@@ -132,7 +146,7 @@ public class CustomNameManager {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        stack.set(DataComponentTypes.CUSTOM_NAME, createStyledText(name));
+        stack.setCustomName(createStyledText(name));
         String fingerprint = ItemFingerprint.getFingerprint(stack);
         if (!fingerprint.isEmpty() && !fingerprint.equals("empty")) {
             StorageManager.setItem(fingerprint, name);
@@ -143,7 +157,7 @@ public class CustomNameManager {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        stack.remove(DataComponentTypes.CUSTOM_NAME);
+        stack.removeCustomName();
     }
 
     public static void resetName() {
@@ -151,7 +165,7 @@ public class CustomNameManager {
         if (stack == null || stack.isEmpty()) {
             return;
         }
-        stack.remove(DataComponentTypes.CUSTOM_NAME);
+        stack.removeCustomName();
         String fingerprint = ItemFingerprint.getFingerprint(stack);
         if (!fingerprint.isEmpty() && !fingerprint.equals("empty")) {
             StorageManager.removeItem(fingerprint);
@@ -167,12 +181,12 @@ public class CustomNameManager {
         if (stack == null || stack.isEmpty() || loreLines == null || loreLines.isEmpty()) {
             return;
         }
-        List<Text> textLines = new ArrayList<>();
+        NbtCompound display = stack.getOrCreateSubNbt(ItemStack.DISPLAY_KEY);
+        NbtList loreNbt = new NbtList();
         for (String line : loreLines) {
-            textLines.add(createStyledText(line));
+            loreNbt.add(NbtString.of(Text.Serializer.toJson(createStyledText(line))));
         }
-        LoreComponent loreComponent = new LoreComponent(textLines);
-        stack.set(DataComponentTypes.LORE, loreComponent);
+        display.put(ItemStack.LORE_KEY, loreNbt);
     }
 
     public static void resetLore() {
@@ -191,7 +205,7 @@ public class CustomNameManager {
         }
         StoredItem stored = StorageManager.getItem(fingerprint);
         if (stored != null && stored.getName() != null && !stored.getName().isEmpty()) {
-            stack.set(DataComponentTypes.CUSTOM_NAME, createStyledText(stored.getName()));
+            stack.setCustomName(createStyledText(stored.getName()));
         }
     }
 
@@ -202,7 +216,7 @@ public class CustomNameManager {
         var inventory = client.player.getInventory();
         Map<String, StoredItem> storedItems = StorageManager.getAllItems();
 
-        for (int i = 0; i < 45; i++) {
+        for (int i = 0; i < inventory.size(); i++) {
             ItemStack stack = inventory.getStack(i);
             if (stack == null || stack.isEmpty()) {
                 continue;
@@ -215,7 +229,7 @@ public class CustomNameManager {
             if (stored != null && stored.getName() != null && !stored.getName().isEmpty()) {
                 String currentName = getName(stack);
                 if (currentName == null || !currentName.equals(stored.getName())) {
-                    stack.set(DataComponentTypes.CUSTOM_NAME, createStyledText(stored.getName()));
+                    stack.setCustomName(createStyledText(stored.getName()));
                 }
             }
             if (stored != null && stored.lore != null && !stored.lore.isEmpty()) {

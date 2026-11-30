@@ -46,12 +46,12 @@ public class RestoreEngine {
     }
 
     private static void restoreInventorySlot() {
-        if (inventorySlotCursor > 44) {
-            inventorySlotCursor = 9;
-        }
-
         PlayerInventory inv = client.player.getInventory();
         if (inv == null) return;
+
+        if (inventorySlotCursor >= inv.size()) {
+            inventorySlotCursor = 9;
+        }
 
         restoreItem(inv.getStack(inventorySlotCursor));
         inventorySlotCursor++;

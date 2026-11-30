@@ -88,10 +88,10 @@ https://modrinth.com/resourcepack/fantasy-3d-weapons-cit
 
 ## Requirements
 
-- Minecraft 1.21.x
-- Fabric Loader 0.17.2 or newer
+- Minecraft 1.20–1.20.1
+- Fabric Loader 0.16.0 or newer
 - Fabric API
-- Java 21 or newer
+- Java 17 or newer
 
 ---
 
