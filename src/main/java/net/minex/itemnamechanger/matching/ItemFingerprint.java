@@ -27,7 +27,10 @@ public class ItemFingerprint {
             for (Holder<Enchantment> entry : enchants.keySet()) {
                 int level = enchants.getLevel(entry);
                 entry.unwrapKey().ifPresent(key -> {
+                    //? if >=1.21.9
                     entries.add(key.identifier() + ":" + level);
+                    //? else
+                    //entries.add(key.location() + ":" + level);
                 });
             }
             entries.sort(Comparator.naturalOrder());

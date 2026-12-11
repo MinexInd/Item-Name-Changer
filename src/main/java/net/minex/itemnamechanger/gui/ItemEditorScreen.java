@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+//? if >=1.21.9
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
@@ -238,9 +239,13 @@ public class ItemEditorScreen extends Screen {
     }
 
     @Override
+    //? if >=1.21.9 {
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         double mouseX = click.x();
         double mouseY = click.y();
+    //?} else {
+    /*public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    *///?}
         int fx = panelX + PAD;
 
         int palW = COLS * (COL_SW + COL_GAP);
@@ -257,7 +262,10 @@ public class ItemEditorScreen extends Screen {
             }
         }
 
+        //? if >=1.21.9
         return super.mouseClicked(click, doubled);
+        //? else
+        //return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private void pickColor(double mx, double my, int sx, int sy) {
@@ -295,7 +303,15 @@ public class ItemEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    //? if >=26.4 {
+    public void extractRenderState(GuiGraphicsExtractor ctx) {
+        int mouseX = ctx.mouseX();
+        int mouseY = ctx.mouseY();
+    //?} elif >=26.1 {
+    /*public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    *///?} else {
+    /*public void render(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    *///?}
         int fx = panelX + PAD;
 
         ctx.fill(panelX, 0, panelX + PANEL_W, height, 0xF010101C);
@@ -346,7 +362,12 @@ public class ItemEditorScreen extends Screen {
             ctx.centeredText(font, FMT_LABELS[i], bx + 9, fmtBtnY + 5, 0xFFFFFFFF);
         }
 
-        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        //? if >=26.4
+        super.extractRenderState(ctx);
+        //? elif >=26.1
+        //super.extractRenderState(ctx, mouseX, mouseY, delta);
+        //? else
+        //super.render(ctx, mouseX, mouseY, delta);
 
         renderCustomTextFields(ctx);
 
@@ -542,7 +563,12 @@ public class ItemEditorScreen extends Screen {
     }
 
     @Override
-    public void onClose() { 		if (minecraft != null) minecraft.gui.setScreen(parent); }
+    public void onClose() {
+        //? if >=26.2
+        if (minecraft != null) minecraft.gui.setScreen(parent);
+        //? else
+        //if (minecraft != null) minecraft.setScreen(parent);
+    }
 
     private static class LoreLine {
         int index;

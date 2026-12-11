@@ -1,54 +1,79 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'dev.kikugie.loom-back-compat'
 	id 'maven-publish'
 }
 
-version = project.mod_version
-group = project.maven_group
+version = "${property('mod.version')}+${sc.current.version}"
+group = property('maven_group')
 
-repositories {
+base {
+	archivesName = property('archives_base_name')
+}
+
+def javaVersion = sc.current.parsed.matches('>=26.1') ? JavaVersion.VERSION_25 : JavaVersion.VERSION_21
+
+stonecutter {
+	replacements.regex(sc.current.parsed.matches('<26.1')) {
+		replace '\\bGuiGraphicsExtractor\\b', 'GuiGraphics', '\\bGuiGraphics\\b', 'GuiGraphicsExtractor'
+		replace '\\bKeyMappingHelper\\b', 'KeyBindingHelper', '\\bKeyBindingHelper\\b', 'KeyMappingHelper'
+		replace '\\bregisterKeyMapping\\b', 'registerKeyBinding', '\\bregisterKeyBinding\\b', 'registerKeyMapping'
+		replace '\\bClientCommands\\b', 'ClientCommandManager', '\\bClientCommandManager\\b', 'ClientCommands'
+		replace 'client\\.keymapping\\.v1', 'client.keybinding.v1', 'client\\.keybinding\\.v1', 'client.keymapping.v1'
+		replace 'ctx\\.text\\(', 'ctx.drawString(', 'ctx\\.drawString\\(', 'ctx.text('
+		replace 'ctx\\.centeredText\\(', 'ctx.drawCenteredString(', 'ctx\\.drawCenteredString\\(', 'ctx.centeredText('
+		replace 'ctx\\.item\\(', 'ctx.renderItem(', 'ctx\\.renderItem\\(', 'ctx.item('
+	}
+	replacements.regex(sc.current.parsed.matches('<1.21.9')) {
+		replace '\\bIdentifier\\b', 'ResourceLocation', '\\bResourceLocation\\b', 'Identifier'
+	}
 }
 
 dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	minecraft "com.mojang:minecraft:${sc.current.version}"
+	loomx.applyMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${property('deps.fabric_loader')}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${property('deps.fabric_api')}"
 }
 
-processResources {
-	def version = project.version
-	inputs.property "version", version
+def modVersion = project.version
+def minecraftRange = property('deps.minecraft_range')
+def javaRequirement = property('deps.java')
+def loaderVersion = property('deps.fabric_loader')
 
-	filesMatching("fabric.mod.json") {
-		expand "version": version
+processResources {
+	inputs.property 'version', modVersion
+	inputs.property 'minecraft_range', minecraftRange
+	inputs.property 'java', javaRequirement
+	inputs.property 'loader', loaderVersion
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': modVersion,
+			'minecraft_range': minecraftRange,
+			'java': javaRequirement,
+			'loader': loaderVersion
 	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = javaVersion.majorVersion as Integer
 }
 
 java {
 	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	sourceCompatibility = javaVersion
+	targetCompatibility = javaVersion
 }
 
 jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
+	from('LICENSE') {
+		rename { "${it}_${property('archives_base_name')}" }
 	}
 }
 
 publishing {
 	publications {
-		create("mavenJava", MavenPublication) {
+		create('mavenJava', MavenPublication) {
 			from components.java
 		}
-	}
-	repositories {
 	}
 }

@@ -32,6 +32,13 @@ bin/
 
 run/
 
+# stonecutter
+
+stonecutter.gradle
+versions/*/build/
+versions/*/run/
+versions/*/.gradle/
+
 # java
 
 hs_err_*.log

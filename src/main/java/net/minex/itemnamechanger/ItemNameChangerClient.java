@@ -31,7 +31,10 @@ public class ItemNameChangerClient implements ClientModInitializer {
 		while (ModKeyBindings.OPEN_GUI.consumeClick()) {
 			var stack = CustomNameManager.getHeldItem();
 			if (!stack.isEmpty()) {
+				//? if >=26.2
 				client.gui.setScreen(new ItemEditorScreen(client.gui.screen(), stack));
+				//? else
+				//client.setScreen(new ItemEditorScreen(client.screen, stack));
 			}
 		}
 	}
