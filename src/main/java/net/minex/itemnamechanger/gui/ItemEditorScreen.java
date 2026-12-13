@@ -27,7 +27,9 @@ public class ItemEditorScreen extends Screen {
     private static final int MAX_LORE = 30;
     private static final int LORE_VISIBLE = 5;
     private static final int LORE_ROW_H = 24;
-    private static final int PANEL_W = 380;
+    private static final int PANEL_W_MIN = 280;
+    private static final int PANEL_W_MAX = 560;
+    private static final int PREVIEW_LORE_MAX = 4;
 
     private static final ChatFormatting[] COLORS = {
         ChatFormatting.BLACK, ChatFormatting.DARK_BLUE, ChatFormatting.DARK_GREEN, ChatFormatting.DARK_AQUA,
@@ -42,6 +44,9 @@ public class ItemEditorScreen extends Screen {
     private boolean dataLoaded = false;
 
     private int panelX;
+    private int panelW = 380;
+    private int loreVisible = LORE_VISIBLE;
+    private int previewLoreShown = 0;
     private int innerW;
     private int contentH;
     private int startY;
@@ -87,19 +92,23 @@ public class ItemEditorScreen extends Screen {
             dataLoaded = true;
         }
 
-        panelX = (width - PANEL_W) / 2;
-        innerW = PANEL_W - PAD * 2;
+        panelW = Math.min(width - 16, Math.max(PANEL_W_MIN, Math.min((int) (width * 0.4f), PANEL_W_MAX)));
+        panelX = (width - panelW) / 2;
+        innerW = panelW - PAD * 2;
         int fx = panelX + PAD;
 
         String dn = nameField != null ? nameField.getValue() : savedNameText;
         if (dn == null) dn = "";
         int previewLines = 0;
         if (!dn.isEmpty() || !loreLines.isEmpty()) previewLines = 1;
-        previewH = 28 + Math.max(previewLines, 0) * 12;
+
+        int previewLoreCount = 0;
         for (LoreLine ll : loreLines) {
             String lt = (ll.field != null && !ll.field.getValue().isEmpty()) ? ll.field.getValue() : ll.savedText;
-            if (lt != null && !lt.isEmpty()) previewH += 12;
+            if (lt != null && !lt.isEmpty()) previewLoreCount++;
         }
+        previewLoreShown = Math.min(previewLoreCount, PREVIEW_LORE_MAX);
+        previewH = 28 + Math.max(previewLines, 0) * 12 + previewLoreShown * 12;
         if (previewH < 40) previewH = 40;
 
         int rPreview = 28;
@@ -116,6 +125,20 @@ public class ItemEditorScreen extends Screen {
         int rBottomBtn = rPalette + 42;
 
         contentH = rBottomBtn + 30;
+
+        // Short screens (high GUI scale) get fewer visible lore rows instead of overflowing.
+        while (contentH > height - 8 && visibleLore > 1) {
+            visibleLore--;
+            rLoreAreaH = visibleLore * LORE_ROW_H + 4;
+            rLoreAreaEnd = rLoreArea + rLoreAreaH;
+            rAddBtn = rLoreAreaEnd + 6;
+            rPaletteLabel = rAddBtn + 26;
+            rPalette = rPaletteLabel + 12;
+            rBottomBtn = rPalette + 42;
+            contentH = rBottomBtn + 30;
+        }
+        loreVisible = visibleLore;
+
         startY = Math.max(0, (height - contentH) / 2);
 
         previewY = startY + rPreview;
@@ -191,7 +214,7 @@ public class ItemEditorScreen extends Screen {
         for (int i = 0; i < loreLines.size(); i++) {
             LoreLine ll = loreLines.get(i);
             int vi = i - loreScroll;
-            if (vi < 0 || vi >= LORE_VISIBLE) continue;
+            if (vi < 0 || vi >= loreVisible) continue;
 
             int y = loreAreaY + 2 + vi * LORE_ROW_H;
 
@@ -211,7 +234,7 @@ public class ItemEditorScreen extends Screen {
         saveAllText();
         if (loreLines.size() >= MAX_LORE) return;
         loreLines.add(new LoreLine(loreLines.size()));
-        loreScroll = Math.max(0, loreLines.size() - LORE_VISIBLE);
+        loreScroll = Math.max(0, loreLines.size() - loreVisible);
         init();
     }
 
@@ -220,7 +243,7 @@ public class ItemEditorScreen extends Screen {
         saveAllText();
         loreLines.remove(idx);
         for (int i = 0; i < loreLines.size(); i++) loreLines.get(i).index = i;
-        loreScroll = Math.min(loreScroll, Math.max(0, loreLines.size() - LORE_VISIBLE));
+        loreScroll = Math.min(loreScroll, Math.max(0, loreLines.size() - loreVisible));
         init();
     }
 
@@ -228,7 +251,7 @@ public class ItemEditorScreen extends Screen {
     public boolean mouseScrolled(double mx, double my, double hAmt, double vAmt) {
         int fx = panelX + PAD;
         if (mx >= fx && mx <= fx + innerW && my >= loreAreaY && my <= loreAreaEndY) {
-            if (vAmt < 0 && loreScroll < loreLines.size() - LORE_VISIBLE) {
+            if (vAmt < 0 && loreScroll < loreLines.size() - loreVisible) {
                 saveAllText(); loreScroll++; buildLoreWidgets(); return true;
             }
             if (vAmt > 0 && loreScroll > 0) {
@@ -302,47 +325,77 @@ public class ItemEditorScreen extends Screen {
         };
     }
 
-    @Override
     //? if >=26.4 {
+    @Override
     public void extractRenderState(GuiGraphicsExtractor ctx) {
         int mouseX = ctx.mouseX();
         int mouseY = ctx.mouseY();
+        drawPanel(ctx);
+        drawContent(ctx, mouseX, mouseY);
+        super.extractRenderState(ctx);
+        drawTooltip(ctx, mouseX, mouseY);
+    }
     //?} elif >=26.1 {
-    /*public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+        drawPanel(ctx);
+        drawContent(ctx, mouseX, mouseY);
+        super.extractRenderState(ctx, mouseX, mouseY, delta);
+        drawTooltip(ctx, mouseX, mouseY);
+    }
     *///?} else {
-    /*public void render(GuiGraphicsExtractor ctx, int mouseX, int mouseY, float delta) {
+    /*@Override
+    public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+        super.renderBackground(ctx, mouseX, mouseY, delta);
+        drawPanel(ctx);
+    }
+
+    @Override
+    public void render(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+        drawContent(ctx, mouseX, mouseY);
+        drawTooltip(ctx, mouseX, mouseY);
+    }
     *///?}
+
+    private void drawPanel(GuiGraphicsExtractor ctx) {
         int fx = panelX + PAD;
 
-        ctx.fill(panelX, 0, panelX + PANEL_W, height, 0xF010101C);
+        ctx.fill(panelX, 0, panelX + panelW, height, 0xF010101C);
         ctx.fill(panelX, 0, panelX + 1, height, 0xFF4444CC);
-        ctx.fill(panelX + PANEL_W - 1, 0, panelX + PANEL_W, height, 0xFF4444CC);
+        ctx.fill(panelX + panelW - 1, 0, panelX + panelW, height, 0xFF4444CC);
 
-        ctx.centeredText(font, "\u00A7l\u00A7fItem Editor", panelX + PANEL_W / 2, startY - 12, 0xFFFFFFFF);
-
-        renderPreview(ctx);
-
-        ctx.text(font, "\u00A7bName", fx, nameFieldY - 12, 0xFF88BBFF);
-        drawFieldBg(ctx, nameField);
-
-        ctx.text(font, "\u00A7bLore \u00A78(" + loreLines.size() + " lines)", fx, loreLabelY, 0xFF88BBFF);
         ctx.fill(fx, loreAreaY, fx + innerW, loreAreaEndY, 0xFF141420);
         ctx.fill(fx, loreAreaY, fx + innerW, loreAreaY + 1, 0xFF333355);
         ctx.fill(fx, loreAreaEndY - 1, fx + innerW, loreAreaEndY, 0xFF333355);
 
-        if (loreLines.isEmpty()) {
-            ctx.centeredText(font, "\u00A78No lore lines yet", panelX + PANEL_W / 2, loreAreaY + loreAreaH / 2 - 4, 0xFF555555);
-        }
-
+        drawFieldBg(ctx, nameField);
         for (LoreLine ll : loreLines) {
             if (ll.field != null) drawFieldBg(ctx, ll.field);
         }
+    }
 
-        if (loreLines.size() > LORE_VISIBLE) {
+    private void drawContent(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
+        int fx = panelX + PAD;
+
+        if (startY >= 14) {
+            ctx.centeredText(font, "\u00A7l\u00A7fItem Editor", panelX + panelW / 2, startY - 12, 0xFFFFFFFF);
+        }
+
+        renderPreview(ctx);
+
+        ctx.text(font, "\u00A7bName", fx, nameFieldY - 12, 0xFF88BBFF);
+        ctx.text(font, "\u00A7bLore \u00A78(" + loreLines.size() + " lines)", fx, loreLabelY, 0xFF88BBFF);
+
+        if (loreLines.isEmpty()) {
+            ctx.centeredText(font, "\u00A78No lore lines yet", panelX + panelW / 2, loreAreaY + loreAreaH / 2 - 4, 0xFF555555);
+        }
+
+        if (loreLines.size() > loreVisible) {
             int sbX = fx + innerW;
             ctx.fill(sbX, loreAreaY + 1, sbX + 6, loreAreaEndY - 1, 0xFF1A1A28);
-            float ratio = (float) loreScroll / (loreLines.size() - LORE_VISIBLE);
-            int thumbH = Math.max(16, (int) (loreAreaH * ((float) LORE_VISIBLE / loreLines.size())));
+            float ratio = (float) loreScroll / (loreLines.size() - loreVisible);
+            int thumbH = Math.max(16, (int) (loreAreaH * ((float) loreVisible / loreLines.size())));
             int thumbY = loreAreaY + (int) ((loreAreaH - thumbH) * ratio);
             ctx.fill(sbX + 1, thumbY, sbX + 5, thumbY + thumbH, 0xFF7777BB);
         }
@@ -362,15 +415,10 @@ public class ItemEditorScreen extends Screen {
             ctx.centeredText(font, FMT_LABELS[i], bx + 9, fmtBtnY + 5, 0xFFFFFFFF);
         }
 
-        //? if >=26.4
-        super.extractRenderState(ctx);
-        //? elif >=26.1
-        //super.extractRenderState(ctx, mouseX, mouseY, delta);
-        //? else
-        //super.render(ctx, mouseX, mouseY, delta);
-
         renderCustomTextFields(ctx);
+    }
 
+    private void drawTooltip(GuiGraphicsExtractor ctx, int mouseX, int mouseY) {
         if (colorHover >= 0) {
             String cn = getColorName(COLORS[colorHover]) + " (&" + getColorCode(COLORS[colorHover]) + ")";
             ctx.fill(mouseX + 10, mouseY - 14, mouseX + 16 + font.width(cn), mouseY - 2, 0xEE000000);
@@ -396,7 +444,7 @@ public class ItemEditorScreen extends Screen {
             }
         }
 
-        int tooltipH = 28 + renderedLore.size() * 12;
+        int tooltipH = 28 + previewLoreShown * 12;
         int tooltipW = prW;
 
         ctx.fill(prX, prY, prX + tooltipW, prY + tooltipH, 0xDD100010);
@@ -410,7 +458,7 @@ public class ItemEditorScreen extends Screen {
         ctx.text(font, CustomNameManager.createStyledText(dn), prX + 24, prY + 8, 0xFFFFFFFF, false);
 
         int lpY = prY + 24;
-        for (int i = 0; i < renderedLore.size(); i++) {
+        for (int i = 0; i < previewLoreShown; i++) {
             ctx.text(font, CustomNameManager.createStyledText(renderedLore.get(i)), prX + 4, lpY + i * 12, 0xFFFFFFFF, false);
         }
     }
