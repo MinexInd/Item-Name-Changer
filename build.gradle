@@ -23,7 +23,7 @@ stonecutter {
 		replace 'ctx\\.centeredText\\(', 'ctx.drawCenteredString(', 'ctx\\.drawCenteredString\\(', 'ctx.centeredText('
 		replace 'ctx\\.item\\(', 'ctx.renderItem(', 'ctx\\.renderItem\\(', 'ctx.item('
 	}
-	replacements.regex(sc.current.parsed.matches('<1.21.9')) {
+	replacements.regex(sc.current.parsed.matches('<1.21.11')) {
 		replace '\\bIdentifier\\b', 'ResourceLocation', '\\bResourceLocation\\b', 'Identifier'
 	}
 }
@@ -39,18 +39,24 @@ def modVersion = project.version
 def minecraftRange = property('deps.minecraft_range')
 def javaRequirement = property('deps.java')
 def loaderVersion = property('deps.fabric_loader')
+def mixinJava = sc.current.parsed.matches('>=26.1') ? 'JAVA_25' : 'JAVA_21'
 
 processResources {
 	inputs.property 'version', modVersion
 	inputs.property 'minecraft_range', minecraftRange
 	inputs.property 'java', javaRequirement
 	inputs.property 'loader', loaderVersion
+	inputs.property 'mixin_java', mixinJava
 
 	filesMatching('fabric.mod.json') {
 		expand 'version': modVersion,
 			'minecraft_range': minecraftRange,
 			'java': javaRequirement,
 			'loader': loaderVersion
+	}
+
+	filesMatching('*.mixins.json') {
+		expand 'mixin_java': mixinJava
 	}
 }
 
